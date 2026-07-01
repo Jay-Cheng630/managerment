@@ -19,7 +19,7 @@ struct course
     char name[20];    // 课程名称：字符串，最多存19个字符
     float credit;     // 课程学分：浮点数，支持0.5学分这类小数
     int hours;        // 课程学时：整数
-    char teacher[15]; // 任课教师：字符串，最多存14个字符
+    char teacher[15]; // 任课教师：字符串，最多存14个字符 
     char type[10];    // 课程类型：字符串，如"必修""选修"，最多存9个字符
 };
 
@@ -91,63 +91,81 @@ void Disp(Link l)
     printf(END);  // 打印表格底部装饰线
 }
 
-// 函数4：带长度校验的字符串输入
-// 参数：t=存储输入的数组地址，lens=最大允许长度，notice=提示文字
+// 函数4：带长度校验的字符串输入（使用 fgets 读取整行）
+// 参数：t=存储输入的数组地址，lens=最大允许长度，notice=提示文字；使用 fgets 避免 scanf 混淆
 void stringinput(char *t, int lens, char *notice)
 {
-    char temp[100];  // 临时大数组，先接收用户输入
-    while (1)        // 死循环：输入合法才退出
+    char temp[200];  // 使用 fgets 读取一整行，避免 scanf 与换行混淆
+    while (1)
     {
         printf("%s", notice);   // 打印提示语
-        scanf("%s", temp);      // 从键盘读取字符串，存入临时数组
-        if (strlen(temp) >= lens)  // strlen求字符串长度，超过限制则报错重输
+        if (fgets(temp, sizeof(temp), stdin) == NULL) // 读取一行到临时缓冲
+        {
+            printf("输入错误，请重试！\n");
+            continue;
+        }
+        size_t len = strlen(temp);
+        if (len > 0 && temp[len-1] == '\n') // 去掉行尾换行符
+            temp[len-1] = '\0';
+        if (strlen(temp) >= lens)  // 校验长度
         {
             printf("输入过长，最多输入%d个字符，请重新输入！\n", lens-1);
         }
-        else  // 输入长度合法
+        else
         {
-            strcpy(t, temp);  // 把临时数组的内容复制到目标地址
-            break;            // 退出循环
+            strcpy(t, temp);  // 复制到目标缓冲
+            break;
         }
     }
 }
 
-// 函数5：带范围校验的浮点数输入（用于输入学分）
+// 函数5：带范围校验的浮点数输入（用于输入学分，使用 fgets+sscanf 解析）
 float numberinput_float(char *notice, float min, float max)
 {
     float num;  // 存储输入的数字
+    char buf[100];
     while (1)
     {
         printf("%s", notice);
-        // scanf返回成功读取的变量个数，不等于1说明输入的不是数字
-        if (scanf("%f", &num) != 1)
+        if (fgets(buf, sizeof(buf), stdin) == NULL)
+        {
+            printf("输入错误，请输入数字！\n");
+            continue;
+        }
+        if (sscanf(buf, "%f", &num) != 1)
         {
             printf("输入格式错误，请输入数字！\n");
-            while(getchar() != '\n');  // 清空输入缓冲区里的错误内容，防止死循环
+            continue;
         }
         else if (num < min || num > max)  // 数字超出允许范围
         {
             printf("数值必须在%.1f到%.1f之间，请重新输入！\n", min, max);
         }
-        else  // 输入合法
+        else
         {
             break;
         }
     }
-    return num;  // 把合法的数字返回给调用者
+    return num;  // 返回合法数值
 }
 
-// 函数6：带范围校验的整数输入（用于输入学时）
+// 函数6：带范围校验的整数输入（用于输入学时，使用 fgets+sscanf 解析）
 int numberinput_int(char *notice, int min, int max)
 {
     int num;
+    char buf[100];
     while (1)
     {
         printf("%s", notice);
-        if (scanf("%d", &num) != 1)
+        if (fgets(buf, sizeof(buf), stdin) == NULL)
+        {
+            printf("输入错误，请输入整数！\n");
+            continue;
+        }
+        if (sscanf(buf, "%d", &num) != 1)
         {
             printf("输入格式错误，请输入整数！\n");
-            while(getchar() != '\n');
+            continue;
         }
         else if (num < min || num > max)
         {
@@ -193,28 +211,26 @@ void Add(Link l)
     printf("\n=====> 课程添加成功！\n");
 }
 
-// 函数8：保存数据到文件（二进制写入）
+// 函数8：保存数据到文件（仅写入 `struct course` 二进制记录）
 void Save(Link l)
 {
     FILE *fp;  // 文件指针，用来操作文件
     Node *p = l->next;
-    // fopen打开文件，wb=二进制写入模式，会清空文件原有内容
+    // 改为只写入 course 结构，避免写入指针等与平台相关的数据
     fp = fopen("course.dat", "wb");
-    if (fp == NULL)  // 打开失败（比如权限不足）
+    if (fp == NULL)
     {
         printf("\n=====> 打开文件失败！\n");
         return;
     }
 
-    while (p != NULL)  // 遍历链表，逐个节点写入文件
+    while (p != NULL)
     {
-        // fwrite：把内存里的数据写入文件
-        // 参数：数据地址、每个数据大小、写入个数、文件指针
-        fwrite(p, sizeof(Node), 1, fp);
+        fwrite(&p->data, sizeof(struct course), 1, fp); // 仅写课程数据
         p = p->next;
     }
-    fclose(fp);  // 写完必须关闭文件，防止数据丢失
-    saveflag = 0;  // 保存完成，标记为“已保存”
+    fclose(fp);
+    saveflag = 0;  // 保存完成，标记为已保存
     printf("\n=====> 数据已保存到文件！\n");
 }
 
@@ -440,12 +456,13 @@ void Wrong()
     printf("\n=====> 输入错误！请输入0-9之间的数字！\n");
 }
 
-// 函数16：程序启动时从文件加载数据到链表
+// 函数16：程序启动时从文件加载数据到链表（按 `struct course` 记录读取并重建链表）
 Link loadFile()
 {
     Link l;
     Node *p, *tail;
     FILE *fp;
+    struct course tmp;
 
     // 创建头节点：链表的第一个节点不存数据，只用来定位起点
     l = (Node*)malloc(sizeof(Node));
@@ -457,28 +474,28 @@ Link loadFile()
     l->next = NULL;
     tail = l;  // 尾指针初始指向头节点
 
-    // rb=二进制只读方式打开文件
+    // 以二进制只读打开文件
     fp = fopen("course.dat", "rb");
     if (fp == NULL)  // 文件不存在（第一次运行），直接返回空链表
     {
         return l;
     }
 
-    // 循环读取文件里的每个节点
-    while (1)
+    // 读取每个 course 结构并尾插入链表
+    while (fread(&tmp, sizeof(struct course), 1, fp) == 1)
     {
         p = (Node*)malloc(sizeof(Node));
-        // fread返回成功读取的个数，不等于1说明读到文件末尾了
-        if (fread(p, sizeof(Node), 1, fp) != 1)
+        if (!p)
         {
-            free(p);  // 最后一次申请的节点没用上，释放掉
+            printf("内存分配失败\n");
             break;
         }
+        p->data = tmp;    // 拷贝课程数据
         p->next = NULL;
-        tail->next = p;  // 尾插法加入链表
-        tail = p;        // 尾指针后移
+        tail->next = p;   // 尾插法加入链表
+        tail = p;         // 尾指针后移
     }
-    fclose(fp);  // 关闭文件
+    fclose(fp);
     return l;    // 返回建好的链表头指针
 }
 
@@ -497,25 +514,26 @@ int main()
         menu();  // 显示菜单
         printf("\n              请输入您的选择(0~9):");
         
-        // 读取用户输入，判断是不是合法数字
-        if (scanf("%d", &select) != 1)
+        // 读取用户输入，使用 fgets + sscanf 解析，避免 scanf 与其他输入混淆
         {
-            Wrong();
-            while(getchar() != '\n');  // 清空错误输入
-            getchar();  // 暂停，让用户看到提示
-            continue;   // 回到循环开头，重新显示菜单
+            char selbuf[64];
+            if (fgets(selbuf, sizeof(selbuf), stdin) == NULL || sscanf(selbuf, "%d", &select) != 1)
+            {
+                Wrong();
+                continue; // 重新显示菜单
+            }
         }
 
         if (select == 0)  // 用户选择退出
         {
             if (saveflag == 1)  // 有未保存的修改
             {
-                getchar();  // 吸收掉之前输入留下的换行符
+                char ynbuf[8];
                 printf("\n=====> 检测到未保存的修改，是否保存到文件？(y/n):");
-                scanf("%c", &ch);
-                if (ch == 'y' || ch == 'Y')  // 用户选保存
+                if (fgets(ynbuf, sizeof(ynbuf), stdin) != NULL)
                 {
-                    Save(l);
+                    if (ynbuf[0] == 'y' || ynbuf[0] == 'Y')
+                        Save(l);
                 }
             }
             printf("\n=====> 感谢使用课程信息管理系统！\n");
@@ -539,8 +557,7 @@ int main()
                 default: Wrong(); break;   // 输入0-9以外的数字：报错
             }
             printf("\n按回车键继续...");
-            getchar();
-            getchar();  // 暂停，让用户看完结果再返回菜单
+            { char pausebuf[8]; fgets(pausebuf, sizeof(pausebuf), stdin); }
         }
     }
     return 0;  // 主函数正常结束，返回0
